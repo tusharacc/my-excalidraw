@@ -26,3 +26,20 @@ button:hover { background: #eee; }
 .empty { display: flex; height: 100%; align-items: center; justify-content: center; color: #999; }
 .toggle { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid #e3e3e3; cursor: pointer; color: #444; }
 .drawing-pill { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 10; background: #6965db; color: #fff; padding: 5px 12px; border-radius: 14px; font-size: 12px; pointer-events: none; }
+
+/* LaTeX */
+.latex-btn { height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #ddd; background: #fff; font-size: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.latex-btn:hover { background: #f1f0ff; }
+.latex-backdrop { position: absolute; inset: 0; z-index: 50; background: rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; }
+.latex-dialog { width: min(620px, 90%); background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.2); display: flex; flex-direction: column; gap: 10px; }
+.latex-title { font-weight: 600; font-size: 14px; }
+.latex-dialog textarea { font-family: ui-monospace, Menlo, monospace; font-size: 13px; padding: 8px; border: 1px solid #ccc; border-radius: 8px; resize: vertical; }
+.latex-dialog textarea:focus { outline: 2px solid #6965db; border-color: transparent; }
+.latex-preview { min-height: 70px; max-height: 260px; overflow: auto; border: 1px dashed #ddd; border-radius: 8px; padding: 10px; display: flex; align-items: center; justify-content: center; }
+.latex-hint { color: #aaa; }
+.latex-error { color: #c0392b; font-size: 12px; }
+.latex-actions { display: flex; gap: 8px; align-items: center; }
+.latex-actions .spacer { flex: 1; }
+.latex-actions button { padding: 6px 12px; }
+.latex-actions button.primary { background: #6965db; color: #fff; border-color: #6965db; }
+.latex-actions button:disabled { opacity: .5; cursor: default; }

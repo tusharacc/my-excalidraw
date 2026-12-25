@@ -8,6 +8,7 @@ Single user, local only: no backend, no auth, no network calls.
 
 - **Runtime:** Electron 41 (main process CommonJS `.cjs`; renderer ESM)
 - **UI:** React 18 + `@excalidraw/excalidraw` 0.18, plain CSS (`src/styles.css`)
+- **Math:** MathJax 3 (`mathjax-full`) TeX → SVG, lazy-loaded chunk
 - **Build:** Vite (renderer → `dist/`), electron-builder (→ `release/*.dmg`, arm64 only)
 - **Package manager:** npm. All deps are `devDependencies` on purpose: Vite bundles
   React/Excalidraw into `dist/`, so nothing from `node_modules` ships in the app.
@@ -21,6 +22,10 @@ electron/preload.cjs     contextBridge → window.store {loadIndex, saveIndex, l
 src/App.jsx              sidebar: projects/pages tree, create/rename (double-click)/delete, Tap-to-draw toggle
 src/Canvas.jsx           one <Excalidraw> per page (remounted via key=pageId), 600ms debounced autosave, flush on unmount/beforeunload
 src/tapToDraw.js         click-to-start/click-to-stop freedraw (see below)
+src/latex/tex.js         detect \( \) \[ \] $ $$ delimiters; mixed text → one TeX expr (\text{} + array rows)
+src/latex/render.js      MathJax → self-contained SVG data URL (lazy import)
+src/latex/actions.js     insert/update/text↔math/render-all scene ops (one undo step each)
+src/latex/LatexDialog.jsx  source editor with live preview
 scripts/copy-fonts.cjs   copies Excalidraw fonts into public/fonts (offline use); runs on postinstall/build
 scripts/make-icon.py     generates build/icon.png + build/icon.icns (PIL + sips + iconutil)
 scripts/create-signing-cert.sh  one-time self-signed code-signing cert in login keychain
@@ -59,6 +64,17 @@ click's `pointerdown` (its `pointerup` then ends the stroke). Esc/blur dispatch 
 `pointerup`. It only acts on the `freedraw` tool over the Excalidraw canvas, mouse pointers
 only (touch/pen untouched). Re-check this after upgrading `@excalidraw/excalidraw`.
 
+## LaTeX (src/latex/)
+
+- A formula is an Excalidraw **image** element (SVG file) with `customData.latex = { source, fontSize, color, width }`.
+  `width` is the rendered width, used to keep the user's resize scale when re-rendering.
+- Source without delimiters = pure LaTeX (dialog). With delimiters = mixed text: plain parts → `\text{}`;
+  `\ ^ ~` can't go in `\text{}` and are emitted as `\unicode{…}`. Single `$` needs non-space inside both ends (skips "$5 and $10").
+- SVG sizing: viewBox units are 1/1000 em → px = units/1000 × fontSize; intrinsic size ×4 for crisp zoom.
+- `vite.config.js` defines `PACKAGE_VERSION`: without it mathjax-full calls `eval("require")` and crashes in the renderer.
+- Double-click on a math image is intercepted in window capture phase (otherwise Excalidraw opens image crop).
+- Render-all skips text bound inside containers (`containerId`).
+
 ## Signing
 
 - Signed with a self-signed **"My Excalidraw Local Signing"** cert (no Team ID, not notarized).
@@ -91,4 +107,4 @@ launch with `--remote-debugging-port=<port>` and drive it via CDP (`Runtime.eval
 
 - iPhone access (considered: Mac app serving a PIN-protected LAN web UI; deferred)
 - Apple Developer ID signing + notarization
-- Unit tests for tapToDraw and storage handlers
+- Unit tests for tapToDraw, latex/tex.js and storage handlers

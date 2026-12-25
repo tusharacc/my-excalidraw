@@ -5,11 +5,13 @@ A small macOS desktop app around [Excalidraw](https://github.com/excalidraw/exca
 - **Projects → pages**: create projects, each with multiple pages; double-click a name to rename
 - **Autosave** to local JSON files (`~/Library/Application Support/my-excalidraw/data/`)
 - **Tap-to-draw**: with the pencil tool, tap once to start, glide on the trackpad, tap again (or Esc) to finish — no need to hold the click
+- **LaTeX math** (MathJax → SVG): **∑ LaTeX** button to insert/edit formulas, double-click a formula to edit,
+  and "Render all LaTeX text on page" converts notes containing `\( \)`, `\[ \]`, `$ $` or `$$ $$` (plain text around the math is kept)
 - Works offline (fonts bundled)
 
 ## Tech stack
 
-Electron 41 · React 18 · Vite · `@excalidraw/excalidraw` 0.18 · electron-builder
+Electron 41 · React 18 · Vite · `@excalidraw/excalidraw` 0.18 · MathJax 3 (`mathjax-full`) · electron-builder
 
 ## Run in development
 
@@ -39,6 +41,7 @@ electron/preload.cjs   exposes window.store (load/save index and scenes)
 src/App.jsx            sidebar: projects, pages, rename, delete
 src/Canvas.jsx         one Excalidraw instance per page, debounced autosave
 src/tapToDraw.js       click-to-start / click-to-stop freehand drawing
+src/latex/             LaTeX: parsing (tex.js), MathJax SVG render (render.js), scene ops (actions.js), dialog
 scripts/               icon generator, signing cert + afterSign hook, installer
 build/                 app icon and macOS entitlements
 ```
