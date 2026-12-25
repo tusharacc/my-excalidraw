@@ -74,6 +74,9 @@ only (touch/pen untouched). Re-check this after upgrading `@excalidraw/excalidra
 - `vite.config.js` defines `PACKAGE_VERSION`: without it mathjax-full calls `eval("require")` and crashes in the renderer.
 - Double-click on a math image is intercepted in window capture phase (otherwise Excalidraw opens image crop).
 - Render-all skips text bound inside containers (`containerId`).
+- Auto-render (sidebar toggle, `localStorage.autoLatex`, default on), in `Canvas.jsx` `watchLatex`: the first `onChange`
+  after load runs render-all; when `appState.editingTextElement` goes from set → null, that text is converted.
+  Work is deferred with `setTimeout` (never update the scene inside `onChange`) and guarded by a busy flag.
 
 ## Signing
 

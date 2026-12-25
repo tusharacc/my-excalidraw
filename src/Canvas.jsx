@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Excalidraw, serializeAsJSON } from "@excalidraw/excalidraw";
 import { attachTapToDraw } from "./tapToDraw.js";
 import LatexDialog from "./latex/LatexDialog.jsx";
-import { isMath, isLatexText } from "./latex/actions.js";
+import { isMath, isLatexText, renderAllOnPage, textToMath } from "./latex/actions.js";
 
 const SAVE_DELAY_MS = 600;
 
 // One Excalidraw instance per page; remounted (via key) when the page changes.
-export default function Canvas({ pageId, tapToDraw }) {
+export default function Canvas({ pageId, tapToDraw, autoLatex }) {
   const [initialData, setInitialData] = useState(undefined);
   const [drawing, setDrawing] = useState(false);
   const api = useRef(null);
@@ -48,6 +48,41 @@ export default function Canvas({ pageId, tapToDraw }) {
   }, [tapToDraw]);
   const pending = useRef(null); // { timer, scene }
 
+  // Auto-render LaTeX: on page open, and when a text edit that contains math finishes.
+  const autoRef = useRef(autoLatex);
+  autoRef.current = autoLatex;
+  const sceneReady = useRef(false);
+  const editingId = useRef(null);
+  const latexBusy = useRef(false);
+
+  const runLatex = (fn) => {
+    setTimeout(async () => {
+      if (latexBusy.current || !api.current) return;
+      latexBusy.current = true;
+      try { await fn(api.current); } catch (e) { console.warn("LaTeX auto-render failed:", e.message); }
+      finally { latexBusy.current = false; }
+    }, 0);
+  };
+
+  useEffect(() => {
+    if (autoLatex && sceneReady.current) runLatex(renderAllOnPage); // toggled on later
+  }, [autoLatex]);
+
+  function watchLatex(appState) {
+    const editing = appState.editingTextElement?.id ?? null;
+    if (!sceneReady.current) {
+      sceneReady.current = true;
+      if (autoRef.current) runLatex(renderAllOnPage);
+    } else if (autoRef.current && editingId.current && !editing) {
+      const id = editingId.current;
+      runLatex(async (a) => {
+        const el = a.getSceneElements().find((e) => e.id === id);
+        if (isLatexText(el) && !el.containerId) await textToMath(a, el);
+      });
+    }
+    editingId.current = editing;
+  }
+
   useEffect(() => {
     let alive = true;
     window.store.loadScene(pageId).then((scene) => {
@@ -68,6 +103,7 @@ export default function Canvas({ pageId, tapToDraw }) {
   }
 
   function handleChange(elements, appState, files) {
+    watchLatex(appState);
     const scene = JSON.parse(serializeAsJSON(elements, appState, files, "local"));
     if (pending.current) clearTimeout(pending.current.timer);
     pending.current = { scene, timer: setTimeout(flush, SAVE_DELAY_MS) };

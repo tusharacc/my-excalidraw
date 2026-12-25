@@ -5,8 +5,9 @@ A small macOS desktop app around [Excalidraw](https://github.com/excalidraw/exca
 - **Projects → pages**: create projects, each with multiple pages; double-click a name to rename
 - **Autosave** to local JSON files (`~/Library/Application Support/my-excalidraw/data/`)
 - **Tap-to-draw**: with the pencil tool, tap once to start, glide on the trackpad, tap again (or Esc) to finish — no need to hold the click
-- **LaTeX math** (MathJax → SVG): **∑ LaTeX** button to insert/edit formulas, double-click a formula to edit,
-  and "Render all LaTeX text on page" converts notes containing `\( \)`, `\[ \]`, `$ $` or `$$ $$` (plain text around the math is kept)
+- **LaTeX math** (MathJax → SVG): notes containing `\( \)`, `\[ \]`, `$ $` or `$$ $$` render automatically
+  when a page opens or when you finish editing them (sidebar toggle "Auto-render LaTeX"; plain text around the math is kept).
+  **∑ LaTeX** button to insert formulas; double-click a formula to edit it or convert it back to text
 - Works offline (fonts bundled)
 
 ## Tech stack

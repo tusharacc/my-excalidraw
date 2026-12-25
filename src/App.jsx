@@ -39,6 +39,8 @@ export default function App() {
   const [expanded, setExpanded] = useState({});
   const [tapToDraw, setTapToDraw] = useState(() => localStorage.getItem("tapToDraw") !== "false");
   const toggleTapToDraw = (v) => { setTapToDraw(v); localStorage.setItem("tapToDraw", String(v)); };
+  const [autoLatex, setAutoLatex] = useState(() => localStorage.getItem("autoLatex") !== "false");
+  const toggleAutoLatex = (v) => { setAutoLatex(v); localStorage.setItem("autoLatex", String(v)); };
 
   useEffect(() => {
     window.store.loadIndex().then((idx) => {
@@ -144,6 +146,10 @@ export default function App() {
           <input type="checkbox" checked={tapToDraw} onChange={(e) => toggleTapToDraw(e.target.checked)} />
           Tap-to-draw (no need to hold)
         </label>
+        <label className="toggle" title="Render text containing \( \), \[ \] or $ $ as math when a page opens or when you finish editing the text">
+          <input type="checkbox" checked={autoLatex} onChange={(e) => toggleAutoLatex(e.target.checked)} />
+          Auto-render LaTeX
+        </label>
         <div className="sidebar-footer">
           <span>Double-click a name to rename</span>
           <button onClick={() => window.store.revealData()} title="Open data folder">📁</button>
@@ -153,7 +159,7 @@ export default function App() {
         {activePage ? (
           <>
             <div className="crumb">{activeProject.name} / {activePage.name}</div>
-            <Canvas key={activePage.id} pageId={activePage.id} tapToDraw={tapToDraw} />
+            <Canvas key={activePage.id} pageId={activePage.id} tapToDraw={tapToDraw} autoLatex={autoLatex} />
           </>
         ) : (
           <div className="empty">Select or create a page</div>
