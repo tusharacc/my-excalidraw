@@ -1,0 +1,61 @@
+{
+  "name": "my-excalidraw",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop Excalidraw with projects and pages",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node scripts/copy-fonts.cjs",
+    "build": "node scripts/copy-fonts.cjs && vite build",
+    "start": "npm run build && electron .",
+    "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "dist": "npm run build && electron-builder --mac",
+    "install-app": "bash scripts/install-mac.sh",
+    "setup-signing": "bash scripts/create-signing-cert.sh"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^9.2.5",
+    "cross-env": "^10.1.0",
+    "electron": "^41.7.1",
+    "electron-builder": "^26.18.0",
+    "vite": "^8.4.6",
+    "wait-on": "^9.5.1",
+    "@excalidraw/excalidraw": "^0.18.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "productName": "My Excalidraw",
+  "build": {
+    "appId": "com.local.myexcalidraw",
+    "productName": "My Excalidraw",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "identity": null,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "title": "My Excalidraw Installer"
+    },
+    "afterSign": "scripts/sign-mac.cjs"
+  }
+}

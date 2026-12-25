@@ -1,0 +1,28 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+.app { display: flex; height: 100%; }
+.sidebar { width: 240px; flex-shrink: 0; background: #f6f6f8; border-right: 1px solid #ddd; display: flex; flex-direction: column; }
+.sidebar-header, .sidebar-footer { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; }
+.sidebar-header { border-bottom: 1px solid #e3e3e3; }
+.sidebar-footer { border-top: 1px solid #e3e3e3; color: #888; font-size: 11px; }
+.tree { flex: 1; overflow-y: auto; padding: 6px 0; }
+.hint { color: #888; padding: 12px; }
+.row { display: flex; align-items: center; gap: 6px; padding: 5px 10px; cursor: pointer; border-radius: 6px; margin: 1px 6px; }
+.row:hover { background: #e9e9ef; }
+.project-row { font-weight: 600; }
+.page-row { padding-left: 30px; color: #333; }
+.page-row.active { background: #e0dfff; color: #3b37c4; }
+.caret { width: 10px; color: #777; }
+.name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actions { display: none; gap: 2px; }
+.row:hover .actions { display: flex; }
+button { border: 1px solid #ccc; background: #fff; border-radius: 6px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
+button:hover { background: #eee; }
+.actions button { border: none; background: transparent; padding: 0 4px; color: #666; }
+.actions button:hover { color: #000; }
+.rename { flex: 1; font: inherit; padding: 2px 4px; border: 1px solid #6965db; border-radius: 4px; min-width: 0; }
+.canvas { flex: 1; position: relative; min-width: 0; }
+.crumb { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 5; color: #999; font-size: 11px; pointer-events: none; }
+.empty { display: flex; height: 100%; align-items: center; justify-content: center; color: #999; }
+.toggle { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid #e3e3e3; cursor: pointer; color: #444; }
+.drawing-pill { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 10; background: #6965db; color: #fff; padding: 5px 12px; border-radius: 14px; font-size: 12px; pointer-events: none; }
