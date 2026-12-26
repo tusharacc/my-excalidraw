@@ -1,0 +1,8 @@
+sequenceDiagram
+    autonumber
+    actor user as User
+    participant app as App.jsx
+    participant main as main.cjs
+    user->>app: click 📁
+    app->>main: revealData() → data:reveal
+    main->>main: shell.openPath(dataDir)

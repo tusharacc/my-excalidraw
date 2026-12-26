@@ -1,0 +1,13 @@
+sequenceDiagram
+    autonumber
+    actor user as User
+    participant dlg as LatexDialog.jsx
+    participant act as latex/actions.js
+    participant mj as MathJax renderer
+    participant ex as Excalidraw API
+    user->>dlg: type source
+    dlg->>mj: renderLatex(source) (preview, 150 ms debounce)
+    user->>dlg: Insert
+    dlg->>act: insertMath(api, source)
+    act->>mj: renderLatex
+    act->>ex: addFiles, updateScene(IMMEDIATELY)

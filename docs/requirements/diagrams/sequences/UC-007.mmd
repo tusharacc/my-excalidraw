@@ -1,0 +1,11 @@
+sequenceDiagram
+    autonumber
+    actor user as User
+    participant dlg as LatexDialog.jsx
+    participant act as latex/actions.js
+    user->>dlg: Render / Render all
+    alt single text
+        dlg->>act: textToMath(api, el, source)
+    else all
+        dlg->>act: renderAllOnPage(api)
+    end

@@ -1,0 +1,15 @@
+sequenceDiagram
+    autonumber
+    actor user as User
+    participant canvas as Canvas.jsx / Excalidraw
+    participant store as window.store
+    participant main as main.cjs IPC
+    participant fs as Local file system
+    canvas->>store: loadScene(pageId)
+    store->>main: scene:load
+    main->>fs: read scenes/<id>.json
+    user->>canvas: edit drawing
+    canvas->>canvas: onChange: serializeAsJSON, debounce 600 ms
+    canvas->>store: saveScene(pageId, scene)
+    store->>main: scene:save
+    main->>fs: write .tmp, rename

@@ -1,0 +1,8 @@
+sequenceDiagram
+    autonumber
+    actor user as User
+    participant app as EditableName / App.jsx
+    participant store as window.store
+    user->>app: double-click name
+    user->>app: Enter / blur
+    app->>store: saveIndex(index)

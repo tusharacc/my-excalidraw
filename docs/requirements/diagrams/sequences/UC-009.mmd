@@ -1,0 +1,10 @@
+sequenceDiagram
+    autonumber
+    participant caller as actions.js / LatexDialog
+    participant r as render.js
+    participant tex as tex.js sourceToTex
+    participant mj as MathJax renderer
+    caller->>r: import() / renderLatex(source,{fontSize,color})
+    r->>tex: sourceToTex(source)
+    r->>mj: TeX → SVG
+    r-->>caller: {dataURL,width,height}

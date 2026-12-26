@@ -1,0 +1,13 @@
+sequenceDiagram
+    autonumber
+    actor user as User
+    participant cv as Canvas.jsx
+    participant dlg as LatexDialog.jsx
+    participant act as latex/actions.js
+    user->>cv: dblclick on math image (capture phase)
+    cv->>dlg: open kind=math
+    alt Update
+        dlg->>act: updateMath(api, el, source)
+    else Convert to text
+        dlg->>act: mathToText(api, el)
+    end

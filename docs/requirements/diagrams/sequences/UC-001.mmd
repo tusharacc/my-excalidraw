@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    actor user as User
+    participant app as App.jsx
+    participant store as window.store (preload)
+    participant main as main.cjs IPC
+    participant fs as Local file system
+    user->>app: + New / ＋ / ✕
+    opt delete
+        app->>user: confirm()
+        app->>store: deleteScenes(pageIds)
+        store->>main: scene:delete
+        main->>fs: unlink scenes/<id>.json
+    end
+    app->>store: saveIndex(index)
+    store->>main: index:save
+    main->>fs: write index.json.tmp, rename
