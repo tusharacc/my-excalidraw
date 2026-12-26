@@ -1,0 +1,10 @@
+sequenceDiagram
+    autonumber
+    actor user as User
+    participant ttd as tapToDraw.js (window capture)
+    participant ex as Excalidraw
+    user->>ttd: pointerdown/up (1st click)
+    ttd->>ex: pointerdown passes, pointerup swallowed
+    user->>ex: pointermove
+    user->>ttd: pointerdown (2nd click)
+    ttd->>ex: pointerdown swallowed, its pointerup ends stroke

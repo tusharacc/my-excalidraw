@@ -1,0 +1,6 @@
+sequenceDiagram
+    autonumber
+    participant cv as Canvas.jsx watchLatex
+    participant act as latex/actions.js
+    cv->>cv: onChange → watchLatex(appState)
+    cv->>act: setTimeout → renderAllOnPage / textToMath

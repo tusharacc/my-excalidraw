@@ -1,0 +1,720 @@
+version: 1
+system:
+  name: My Excalidraw
+  description: macOS Electron desktop app wrapping Excalidraw to draw work pages and wireframes, 
+    organised as projects and pages, autosaved to local JSON files, with tap-to-draw and LaTeX math.
+actors:
+  - id: A-user
+    name: User
+  - id: A-fs
+    name: Local file system
+    kind: system
+  - id: A-mathjax
+    name: MathJax renderer
+    kind: system
+use_cases:
+  - id: UC-001
+    title: Manage projects and pages
+    goal: User creates and deletes projects and pages in the sidebar tree
+    primary_actor: A-user
+    secondary_actors:
+      - A-fs
+    stakeholders:
+      - who: User
+        interest: Organise drawings without losing data
+    preconditions:
+      - App is open and index has loaded
+    trigger: User clicks + New, ＋ (new page) or ✕ in the sidebar
+    main_flow:
+      - User clicks + New
+      - System adds project 'Project N' with one page 'Page 1', expands it and opens that page
+      - System saves index.json
+      - User clicks ＋ on a project
+      - System adds page 'Page N' to the project, expands it and opens it
+      - User clicks a page row to open it
+    extensions:
+      - at: 6
+        condition: User clicks ✕ on a page
+        steps:
+          - System asks for confirmation
+          - On confirm System deletes the page scene file and removes the page from the index
+          - If the page was open, System shows 'Select or create a page'
+      - at: 6
+        condition: User clicks ✕ on a project
+        steps:
+          - System asks to confirm deleting the project and all its pages
+          - On confirm System deletes all its scene files and removes the project
+          - If its page was open, System clears the canvas
+      - at: 6
+        condition: User cancels the confirmation
+        steps:
+          - Nothing is deleted
+      - at: 1
+        condition: No projects exist
+        steps:
+          - System shows hint 'No projects yet'
+    errors:
+      - at: 1
+        condition: index.json is unreadable or invalid JSON
+        steps:
+          - Index load fails in the main process; UI stays on 'Loading…' (no handling in code)
+    postconditions:
+      success:
+        - index.json reflects the tree; deleted pages have no scene file
+      failure:
+        - No change to stored data
+    acceptance_criteria:
+      - id: UC-001-AC1
+        text: New project is named 'Project <count+1>' with a page 'Page 1' and becomes the active 
+          page
+      - id: UC-001-AC2
+        text: New page is named 'Page <count+1>' and becomes the active page
+      - id: UC-001-AC3
+        text: Deleting a page or project requires confirmation and removes the matching 
+          scenes/<id>.json files
+      - id: UC-001-AC4
+        text: On startup the first page of the first project is opened and that project expanded
+    sequence:
+      participants:
+        - id: user
+          actor: A-user
+        - id: app
+          name: App.jsx
+        - id: store
+          name: window.store (preload)
+        - id: main
+          name: main.cjs IPC
+        - id: fs
+          actor: A-fs
+      steps:
+        - from: user
+          to: app
+          msg: + New / ＋ / ✕
+        - opt:
+            when: delete
+            steps:
+              - from: app
+                to: user
+                msg: confirm()
+              - from: app
+                to: store
+                msg: deleteScenes(pageIds)
+              - from: store
+                to: main
+                msg: scene:delete
+              - from: main
+                to: fs
+                msg: unlink scenes/<id>.json
+        - from: app
+          to: store
+          msg: saveIndex(index)
+        - from: store
+          to: main
+          msg: index:save
+        - from: main
+          to: fs
+          msg: write index.json.tmp, rename
+    history:
+      - version: 1
+        task: t-20261226-f874
+        change: Added
+  - id: UC-002
+    title: Rename project or page
+    goal: User renames a project or page inline
+    primary_actor: A-user
+    secondary_actors:
+      - A-fs
+    stakeholders:
+      - who: User
+        interest: Meaningful names
+    preconditions:
+      - Project or page exists
+    trigger: User double-clicks a name
+    main_flow:
+      - User double-clicks a name
+      - System shows an input with the current name
+      - User edits and presses Enter or leaves the field
+      - System saves the trimmed name to index.json
+    extensions:
+      - at: 3
+        condition: User presses Esc
+        steps:
+          - System discards the edit
+      - at: 3
+        condition: Name is empty or unchanged
+        steps:
+          - System keeps the old name
+    postconditions:
+      success:
+        - New name persisted
+      failure:
+        - Old name kept
+    acceptance_criteria:
+      - id: UC-002-AC1
+        text: Enter or blur commits a non-empty, changed, trimmed name; Esc and empty input do not 
+          change it
+    sequence:
+      participants:
+        - id: user
+          actor: A-user
+        - id: app
+          name: EditableName / App.jsx
+        - id: store
+          name: window.store
+      steps:
+        - from: user
+          to: app
+          msg: double-click name
+        - from: user
+          to: app
+          msg: Enter / blur
+        - from: app
+          to: store
+          msg: saveIndex(index)
+    history:
+      - version: 1
+        task: t-20261226-f874
+        change: Added
+  - id: UC-003
+    title: Draw on a page with autosave
+    goal: User draws a page in Excalidraw and the work is saved automatically
+    primary_actor: A-user
+    secondary_actors:
+      - A-fs
+    stakeholders:
+      - who: User
+        interest: Never lose drawings; works offline
+    preconditions:
+      - A page is selected
+    trigger: User opens a page
+    main_flow:
+      - System loads scenes/<pageId>.json (or an empty scene if none)
+      - System shows Excalidraw scrolled to the content
+      - User edits the drawing
+      - System serialises the scene 600 ms after the last change and saves it
+    extensions:
+      - at: 4
+        condition: User switches page, unmounts the canvas or closes the window
+        steps:
+          - System flushes the pending save immediately
+    errors:
+      - at: 1
+        condition: Scene file is corrupt JSON
+        steps:
+          - Load rejects; canvas stays on 'Loading…' (no handling in code)
+    postconditions:
+      success:
+        - scenes/<pageId>.json holds the latest scene (Excalidraw 'local' JSON)
+      failure:
+        - Previous file intact because writes go to .tmp then rename
+    acceptance_criteria:
+      - id: UC-003-AC1
+        text: A change is written to disk within ~600 ms of the last edit
+      - id: UC-003-AC2
+        text: Switching pages or closing the window saves any pending change
+      - id: UC-003-AC3
+        text: Scene files are written atomically via .tmp + rename and page ids are sanitized to 
+          [a-zA-Z0-9_-]
+      - id: UC-003-AC4
+        text: Saved scene can be opened in excalidraw.com
+    sequence:
+      participants:
+        - id: user
+          actor: A-user
+        - id: canvas
+          name: Canvas.jsx / Excalidraw
+        - id: store
+          name: window.store
+        - id: main
+          name: main.cjs IPC
+        - id: fs
+          actor: A-fs
+      steps:
+        - from: canvas
+          to: store
+          msg: loadScene(pageId)
+        - from: store
+          to: main
+          msg: scene:load
+        - from: main
+          to: fs
+          msg: read scenes/<id>.json
+        - from: user
+          to: canvas
+          msg: edit drawing
+        - from: canvas
+          to: canvas
+          msg: 'onChange: serializeAsJSON, debounce 600 ms'
+        - from: canvas
+          to: store
+          msg: saveScene(pageId, scene)
+        - from: store
+          to: main
+          msg: scene:save
+        - from: main
+          to: fs
+          msg: write .tmp, rename
+    history:
+      - version: 1
+        task: t-20261226-f874
+        change: Added
+  - id: UC-004
+    title: Draw freehand with tap-to-draw
+    goal: User draws a freehand stroke without holding the mouse button
+    primary_actor: A-user
+    stakeholders:
+      - who: User
+        interest: Comfortable trackpad drawing
+    preconditions:
+      - Tap-to-draw toggle is on (default on)
+      - Pencil (freedraw) tool selected
+    trigger: User clicks on the canvas
+    main_flow:
+      - User clicks once on the canvas
+      - System starts the stroke and keeps it alive after the button is released
+      - System shows the pill 'Drawing — click or Esc to finish'
+      - User moves the pointer
+      - User clicks again
+      - System ends the stroke on that click's release
+    extensions:
+      - at: 4
+        condition: User presses Esc or window loses focus
+        steps:
+          - System ends the stroke with a synthetic pointerup
+      - at: 1
+        condition: Tool is not freedraw, pointer is touch/pen, or click is outside the canvas
+        steps:
+          - Behaviour is Excalidraw's default
+      - at: 1
+        condition: Toggle off
+        steps:
+          - Standard press-and-hold drawing
+    postconditions:
+      success:
+        - One freedraw element added
+    acceptance_criteria:
+      - id: UC-004-AC1
+        text: With the toggle on and freedraw selected, click–move–click produces one stroke 
+          following the movement
+      - id: UC-004-AC2
+        text: Esc ends an in-progress tap-drawn stroke
+      - id: UC-004-AC3
+        text: Toggle state persists in localStorage 'tapToDraw' (default on)
+    sequence:
+      participants:
+        - id: user
+          actor: A-user
+        - id: ttd
+          name: tapToDraw.js (window capture)
+        - id: ex
+          name: Excalidraw
+      steps:
+        - from: user
+          to: ttd
+          msg: pointerdown/up (1st click)
+        - from: ttd
+          to: ex
+          msg: pointerdown passes; pointerup swallowed
+        - from: user
+          to: ex
+          msg: pointermove
+        - from: user
+          to: ttd
+          msg: pointerdown (2nd click)
+        - from: ttd
+          to: ex
+          msg: pointerdown swallowed; its pointerup ends stroke
+    history:
+      - version: 1
+        task: t-20261226-f874
+        change: Added
+  - id: UC-005
+    title: Insert LaTeX formula
+    goal: User adds a rendered math formula to the page
+    primary_actor: A-user
+    secondary_actors:
+      - A-mathjax
+    stakeholders:
+      - who: User
+        interest: Readable math in notes
+    preconditions:
+      - A page is open
+    trigger: User clicks ∑ LaTeX with nothing LaTeX-related selected
+    main_flow:
+      - System opens the Insert LaTeX dialog
+      - User types source (pure LaTeX, or text with \( \), \[ \], $ $, $$ $$ delimiters)
+      - System renders a live preview
+      - User clicks Insert (or Cmd/Ctrl+Enter)
+      - System adds an SVG image element at viewport centre using current font size and stroke 
+        colour, as one undo step, selected
+    extensions:
+      - at: 3
+        condition: Source is invalid TeX
+        steps:
+          - System shows the error and disables Insert
+      - at: 2
+        condition: Source has delimiters
+        steps:
+          - System converts plain parts to \text{}, lines to array rows, then renders as one 
+            expression
+      - at: 1
+        condition: Free-standing LaTeX texts exist on the page
+        steps:
+          - Dialog offers 'Render all LaTeX text on page (N)' which includes UC-007
+      - at: 5
+        condition: User presses Esc, Cancel or clicks the backdrop
+        steps:
+          - Dialog closes, no change
+    postconditions:
+      success:
+        - Image element with customData.latex {source,fontSize,color,width} on the scene
+      failure:
+        - Scene unchanged
+    acceptance_criteria:
+      - id: UC-005-AC1
+        text: Pure LaTeX source yields an image element whose customData.latex.source equals the 
+          entered source
+      - id: UC-005-AC2
+        text: A single $ pair only counts as math when no whitespace follows the opening or precedes
+          the closing $ ('$5 and $10' is not math)
+      - id: UC-005-AC3
+        text: Invalid TeX shows an error and Insert is disabled
+      - id: UC-005-AC4
+        text: Insertion is one undo step
+    relations:
+      - type: include
+        target: UC-009
+      - type: extend
+        target: UC-007
+    sequence:
+      participants:
+        - id: user
+          actor: A-user
+        - id: dlg
+          name: LatexDialog.jsx
+        - id: act
+          name: latex/actions.js
+        - id: mj
+          actor: A-mathjax
+        - id: ex
+          name: Excalidraw API
+      steps:
+        - from: user
+          to: dlg
+          msg: type source
+        - from: dlg
+          to: mj
+          msg: renderLatex(source) (preview, 150 ms debounce)
+        - from: user
+          to: dlg
+          msg: Insert
+        - from: dlg
+          to: act
+          msg: insertMath(api, source)
+        - from: act
+          to: mj
+          msg: renderLatex
+        - from: act
+          to: ex
+          msg: addFiles, updateScene(IMMEDIATELY)
+    history:
+      - version: 1
+        task: t-20261226-f874
+        change: Added
+  - id: UC-006
+    title: Edit LaTeX formula or convert it to text
+    goal: User changes a formula's source or turns it back into plain text
+    primary_actor: A-user
+    secondary_actors:
+      - A-mathjax
+    stakeholders:
+      - who: User
+        interest: Formulas stay editable
+    preconditions:
+      - Exactly one math image is selected
+    trigger: User double-clicks the formula or clicks ∑ LaTeX
+    main_flow:
+      - System opens the Edit LaTeX dialog with the stored source
+      - User edits the source
+      - User clicks Update
+      - System re-renders at the same position, keeping the user's resize scale, angle, groups, 
+        frame and opacity
+    extensions:
+      - at: 3
+        condition: User clicks Convert to text
+        steps:
+          - System replaces the image with a text element containing the source (size scaled by 
+            resize), one undo step
+    errors:
+      - at: 3
+        condition: TeX invalid
+        steps:
+          - Update disabled; error shown
+    postconditions:
+      success:
+        - Element replaced in z-order position
+      failure:
+        - Unchanged
+    acceptance_criteria:
+      - id: UC-006-AC1
+        text: Double-clicking a math image opens the edit dialog instead of Excalidraw's image crop
+      - id: UC-006-AC2
+        text: Update preserves position and displayed scale (width/customData.width)
+      - id: UC-006-AC3
+        text: Convert to text yields a text element holding the source
+    relations:
+      - type: include
+        target: UC-009
+    sequence:
+      participants:
+        - id: user
+          actor: A-user
+        - id: cv
+          name: Canvas.jsx
+        - id: dlg
+          name: LatexDialog.jsx
+        - id: act
+          name: latex/actions.js
+      steps:
+        - from: user
+          to: cv
+          msg: dblclick on math image (capture phase)
+        - from: cv
+          to: dlg
+          msg: open kind=math
+        - alt:
+            - when: Update
+              steps:
+                - from: dlg
+                  to: act
+                  msg: updateMath(api, el, source)
+            - when: Convert to text
+              steps:
+                - from: dlg
+                  to: act
+                  msg: mathToText(api, el)
+    history:
+      - version: 1
+        task: t-20261226-f874
+        change: Added
+  - id: UC-007
+    title: Render LaTeX text as math
+    goal: User converts text notes containing math delimiters into rendered formulas
+    primary_actor: A-user
+    secondary_actors:
+      - A-mathjax
+    stakeholders:
+      - who: User
+        interest: Type math in normal text and see it rendered
+    preconditions:
+      - Text element with \( \), \[ \], $ $ or $$ $$ exists
+    trigger: 'Manual: select the text and click ∑ LaTeX, or Render all; automatic: see UC-008'
+    main_flow:
+      - User selects one free-standing LaTeX text and clicks ∑ LaTeX
+      - System opens 'Render text as LaTeX' with the text as source
+      - User clicks Render
+      - System replaces the text with a math image at the same position, font size and colour
+    extensions:
+      - at: 1
+        condition: User chooses 'Render all LaTeX text on page' in Insert dialog
+        steps:
+          - System converts every free-standing LaTeX text in one undo step
+          - Texts bound in containers (containerId) are skipped
+          - Failures are listed in the dialog; others are still converted
+    postconditions:
+      success:
+        - Text elements replaced by math images
+      failure:
+        - Failed texts remain
+    acceptance_criteria:
+      - id: UC-007-AC1
+        text: Render all skips text elements with a containerId
+      - id: UC-007-AC2
+        text: One failing text does not prevent the others from converting; its error is shown
+    relations:
+      - type: include
+        target: UC-009
+    sequence:
+      participants:
+        - id: user
+          actor: A-user
+        - id: dlg
+          name: LatexDialog.jsx
+        - id: act
+          name: latex/actions.js
+      steps:
+        - from: user
+          to: dlg
+          msg: Render / Render all
+        - alt:
+            - when: single text
+              steps:
+                - from: dlg
+                  to: act
+                  msg: textToMath(api, el, source)
+            - when: all
+              steps:
+                - from: dlg
+                  to: act
+                  msg: renderAllOnPage(api)
+    history:
+      - version: 1
+        task: t-20261226-f874
+        change: Added
+  - id: UC-008
+    title: Auto-render LaTeX
+    goal: Math in text renders automatically when a page opens or text editing ends
+    level: subfunction
+    primary_actor: A-user
+    secondary_actors:
+      - A-mathjax
+    stakeholders:
+      - who: User
+        interest: No manual step for math
+    preconditions:
+      - "'Auto-render LaTeX' toggle is on (default on)"
+    trigger: First scene change after a page loads, toggle switched on, or text editing finishes
+    main_flow:
+      - System detects the trigger (first onChange after load, toggle turned on, or 
+        editingTextElement set → null)
+      - System defers work with setTimeout and a busy guard
+      - System renders all free-standing LaTeX texts (page open/toggle) or the just-edited text
+    extensions:
+      - at: 3
+        condition: Rendering fails
+        steps:
+          - System logs a warning; text stays unchanged
+    postconditions:
+      success:
+        - LaTeX texts shown as math
+      failure:
+        - Texts unchanged
+    acceptance_criteria:
+      - id: UC-008-AC1
+        text: Opening a page with LaTeX text converts it without user action when the toggle is on
+      - id: UC-008-AC2
+        text: Finishing editing a free-standing text containing math converts it
+      - id: UC-008-AC3
+        text: With the toggle off nothing converts automatically; toggle persists in localStorage 
+          'autoLatex'
+    relations:
+      - type: include
+        target: UC-007
+    sequence:
+      participants:
+        - id: cv
+          name: Canvas.jsx watchLatex
+        - id: act
+          name: latex/actions.js
+      steps:
+        - from: cv
+          to: cv
+          msg: onChange → watchLatex(appState)
+        - from: cv
+          to: act
+          msg: setTimeout → renderAllOnPage / textToMath
+    history:
+      - version: 1
+        task: t-20261226-f874
+        change: Added
+  - id: UC-009
+    title: Render LaTeX to SVG
+    goal: System turns TeX source into a self-contained SVG image of correct size
+    level: subfunction
+    primary_actor: A-user
+    secondary_actors:
+      - A-mathjax
+    stakeholders:
+      - who: User
+        interest: Crisp formulas
+    preconditions:
+      - Non-empty source
+    trigger: Insert, update, render or preview
+    main_flow:
+      - System lazy-loads the render module
+      - System converts source to TeX (sourceToTex)
+      - System renders SVG with MathJax and returns data URL, width and height
+    errors:
+      - at: 3
+        condition: TeX invalid
+        steps:
+          - System raises an error with a message
+    postconditions:
+      success:
+        - Data URL returned
+      failure:
+        - Error shown to caller
+    acceptance_criteria:
+      - id: UC-009-AC1
+        text: 'Characters \ ^ ~ in plain text parts are emitted via \unicode and % & _ { } $ # are escaped'
+      - id: UC-009-AC2
+        text: Rendering works offline in the renderer without eval('require') errors
+    sequence:
+      participants:
+        - id: caller
+          name: actions.js / LatexDialog
+        - id: r
+          name: render.js
+        - id: tex
+          name: tex.js sourceToTex
+        - id: mj
+          actor: A-mathjax
+      steps:
+        - from: caller
+          to: r
+          msg: import() / renderLatex(source,{fontSize,color})
+        - from: r
+          to: tex
+          msg: sourceToTex(source)
+        - from: r
+          to: mj
+          msg: TeX → SVG
+        - from: r
+          to: caller
+          msg: '{dataURL,width,height}'
+          reply: true
+    history:
+      - version: 1
+        task: t-20261226-f874
+        change: Added
+  - id: UC-010
+    title: Reveal data folder
+    goal: User opens the folder holding the drawing data
+    primary_actor: A-user
+    secondary_actors:
+      - A-fs
+    stakeholders:
+      - who: User
+        interest: Backup and access to own files
+    trigger: User clicks 📁 in the sidebar footer
+    main_flow:
+      - User clicks 📁
+      - System opens ~/Library/Application Support/my-excalidraw/data in Finder
+    postconditions:
+      success:
+        - Folder shown
+    acceptance_criteria:
+      - id: UC-010-AC1
+        text: Data path is fixed regardless of app name; MY_EXCALIDRAW_DATA overrides it for tests
+    sequence:
+      participants:
+        - id: user
+          actor: A-user
+        - id: app
+          name: App.jsx
+        - id: main
+          name: main.cjs
+      steps:
+        - from: user
+          to: app
+          msg: click 📁
+        - from: app
+          to: main
+          msg: revealData() → data:reveal
+        - from: main
+          to: main
+          msg: shell.openPath(dataDir)
+    history:
+      - version: 1
+        task: t-20261226-f874
+        change: Added
